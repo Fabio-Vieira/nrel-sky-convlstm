@@ -40,6 +40,7 @@ ipywidgets==8.1.8
 isoduration==20.11.0
 jedi==0.19.2
 Jinja2==3.1.6
+joblib==1.5.3
 json5==0.13.0
 jsonpointer==3.1.1
 jsonschema==4.26.0
@@ -104,6 +105,8 @@ rfc3986-validator==0.1.1
 rfc3987-syntax==1.1.0
 rich==14.3.3
 rpds-py==0.30.0
+scikit-learn==1.8.0
+scipy==1.17.1
 Send2Trash==2.1.0
 six==1.17.0
 soupsieve==2.8.3
@@ -111,6 +114,7 @@ stack-data==0.6.3
 tensorflow==2.21.0
 termcolor==3.3.0
 terminado==0.18.1
+threadpoolctl==3.6.0
 tinycss2==1.4.0
 tornado==6.5.5
 tqdm==4.67.3

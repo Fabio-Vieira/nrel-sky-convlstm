@@ -1,15 +1,4 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-Created on Mon Nov 24 09:06:45 2025
-
-@author: ekoinstruments
-"""
-
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-
-import os
+from pathlib import Path
 import requests
 from datetime import datetime, timedelta
 from zipfile import ZipFile
@@ -18,15 +7,21 @@ import shutil
 # ====================== CONFIGURATION ======================
 base_url = "https://midcdmz.nrel.gov/tsi/SRRLASI"
 start_date = datetime(2024, 12, 1)
-end_date = datetime(2025, 12, 1)   # change as needed
+end_date = datetime(2025, 12, 31)
 
-# Where to store ONLY the good _11 images
-final_image_dir = os.path.expanduser("~/asi-image-model/data/images")    
-os.makedirs(final_image_dir, exist_ok=True)
+TARGET_SUFFIX = "_12.jpg"
 
-# Temporary folder for downloading + extracting
-temp_dir = os.path.expanduser("~/asi-image-model/data/NREL-temp-zips")
-os.makedirs(temp_dir, exist_ok=True)
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+final_image_dir = PROJECT_ROOT / "data" / "raw" / "images"
+temp_dir = PROJECT_ROOT / "data" / "raw" / "temp"
+legacy_extract_dir = temp_dir / "temp_extract"
+
+final_image_dir.mkdir(parents=True, exist_ok=True)
+temp_dir.mkdir(parents=True, exist_ok=True)
+
+# Clean up old leftover extraction folder from previous script versions
+if legacy_extract_dir.exists() and legacy_extract_dir.is_dir():
+    shutil.rmtree(legacy_extract_dir)
 
 # ====================== MAIN LOOP ======================
 current_date = start_date
@@ -38,60 +33,70 @@ while current_date <= end_date:
     date_str = current_date.strftime("%Y%m%d")
     year_str = current_date.strftime("%Y")
     url = f"{base_url}/{year_str}/{date_str}.zip"
-    zip_path = os.path.join(temp_dir, f"{date_str}.zip")
+    zip_path = temp_dir / f"{date_str}.zip"
 
-    # Download
+    if any(final_image_dir.glob(f"{date_str}*{TARGET_SUFFIX}")):
+        print(f"{date_str} -> already processed, skipping")
+        current_date += timedelta(days=1)
+        continue
+
     try:
-        print(f"{date_str} → downloading... ", end="")
-        response = requests.get(url, timeout=30)
+        print(f"{date_str} -> downloading... ", end="")
+        response = requests.get(url, timeout=60)
         if response.status_code != 200:
-            print(f"✗ HTTP {response.status_code}")
+            print(f"X HTTP {response.status_code}")
             current_date += timedelta(days=1)
             continue
 
-        with open(zip_path, 'wb') as f:
+        with open(zip_path, "wb") as f:
             f.write(response.content)
-        print("✓ ", end="")
+        print("OK ", end="")
 
-        # Extract and keep only the _11 image
-        with ZipFile(zip_path, 'r') as zip_ref:
-            # Temporary extraction folder (we delete it right after)
-            extract_path = os.path.join(temp_dir, "temp_extract")
-            zip_ref.extractall(extract_path)
+        kept = False
 
-            kept = False
-            for root, _, files in os.walk(extract_path):
-                for file in files:
-                    if file.endswith("_12.jpg"):
-                        src = os.path.join(root, file)
-                        dst = os.path.join(final_image_dir, file)
+        with ZipFile(zip_path, "r") as zip_ref:
+            for member in zip_ref.namelist():
+                member_name = Path(member).name
 
-                        # Avoid overwriting (very rare, but safe)
-                        base, ext = os.path.splitext(dst)
-                        counter = 1
-                        final_dst = dst
-                        while os.path.exists(final_dst):
-                            final_dst = f"{base}_{counter}{ext}"
-                            counter += 1
+                if not member_name.lower().endswith(TARGET_SUFFIX):
+                    continue
 
-                        shutil.move(src, final_dst)
-                        print(f"kept → {file}")
-                        kept = True
-                        total_kept += 1
+                dst = final_image_dir / member_name
+                final_dst = dst
+                counter = 1
 
-            # Clean up everything else
-            shutil.rmtree(extract_path)   # delete extracted folder
-            os.remove(zip_path)           # delete the zip
+                while final_dst.exists():
+                    final_dst = final_image_dir / f"{dst.stem}_{counter}{dst.suffix}"
+                    counter += 1
 
-            if not kept:
-                print("(no _12 image today)")
+                with zip_ref.open(member) as source, open(final_dst, "wb") as target:
+                    shutil.copyfileobj(source, target)
+
+                print(f"kept -> {member_name}")
+                kept = True
+                total_kept += 1
+
+        if zip_path.exists():
+            zip_path.unlink()
+
+        if not kept:
+            print(f"(no {TARGET_SUFFIX} image today)")
 
     except Exception as e:
-        print(f"✗ error: {e}")
+        print(f"X error: {e}")
+        if zip_path.exists():
+            zip_path.unlink()
 
-    # Next day
     current_date += timedelta(days=1)
 
+# Final cleanup: remove any leftover legacy extraction folder
+if legacy_extract_dir.exists() and legacy_extract_dir.is_dir():
+    shutil.rmtree(legacy_extract_dir)
+
+# Optional: remove temp_dir too if it is empty
+if temp_dir.exists() and not any(temp_dir.iterdir()):
+    temp_dir.rmdir()
+
 print("\nALL DONE!")
-print(f"→ {total_kept} sky images (_11.jpg) saved in: {final_image_dir}")
-print("→ Temporary files deleted. Only clean images remain!")
+print(f"-> {total_kept} sky images ({TARGET_SUFFIX}) saved in: {final_image_dir}")
+print("-> Temporary files deleted. Only selected images remain!")
