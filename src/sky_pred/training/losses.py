@@ -1,5 +1,7 @@
 import tensorflow as tf
 
+def mean_ssim(y_true: tf.Tensor, y_pred: tf.Tensor) -> tf.Tensor:
+    return tf.reduce_mean(tf.image.ssim(y_true, y_pred, max_val=1.0))
 
 def ssim_loss(y_true: tf.Tensor, y_pred: tf.Tensor) -> tf.Tensor:
     """
