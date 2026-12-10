@@ -60,7 +60,7 @@ The model is intentionally lightweight to keep the project reproducible on modes
 - Optimizer: Adam
 - Batch size: 4
 - Epochs: 30
-- Hardware: CPU (training took ~4 days)
+- Hardware: CPU (training took ~19 hours)
 
 ---
 
