@@ -56,11 +56,13 @@ The model is intentionally lightweight to keep the project reproducible on modes
 
 ## Training
 
-- Loss: hybrid loss (SSIM + L1)
+- Loss: weighted hybrid, 0.6 × (1 − SSIM) + 0.3 × VGG16 perceptual loss (block3_conv3, L1 on feature maps) + 0.1 × L1
 - Optimizer: Adam
 - Batch size: 4
-- Epochs: 30
-- Hardware: CPU (training took ~19 hours)
+- Epochs: 30 (early stopping on validation loss, patience 5)
+- Hardware: CPU (training took ~4 days)
+
+Sky image prediction has a known problem: when the model is not sure where a cloud will move, a pixel-wise loss makes it predict the average of the possible futures, and that is a blurry image. So I combined three terms. SSIM is the main term. It compares local contrast and structure, so it penalizes blur. The perceptual term compares deep features from a pretrained VGG16, so it pushes for realistic texture and edges. The small L1 term keeps the absolute brightness and colour correct, because SSIM and perceptual features do not fully control that. The weights were a pragmatic choice to get sharper images, not the result of a formal search.
 
 ---
 
